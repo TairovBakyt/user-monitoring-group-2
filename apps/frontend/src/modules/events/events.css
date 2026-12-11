@@ -1,0 +1,16 @@
+.events-page { padding: 32px 40px; background: #f2f6fc; min-height: 100vh; color: #0f1b3d; }
+.events-title { font-size: 40px; font-weight: 800; margin: 0; }
+.events-subtitle { color: #5a6585; margin: 4px 0 24px; font-size: 18px; }
+.events-card { background: #fff; border: 1px solid #dbe3f0; border-radius: 12px; overflow: hidden; }
+.events-table { width: 100%; border-collapse: collapse; }
+.events-table th { text-align: left; padding: 16px 20px; font-weight: 700; border-bottom: 1px solid #e6ecf5; }
+.events-table td { padding: 14px 20px; border-bottom: 1px solid #eef2f8; }
+.events-muted { color: #7a849e; font-size: 14px; }
+.events-footer { padding: 16px 20px; color: #5a6585; }
+.events-tz { margin-top: 12px; color: #7a849e; font-size: 14px; }
+
+.events-badge { display: inline-block; padding: 4px 12px; border-radius: 8px; font-weight: 600; font-size: 14px; }
+.events-badge--login_success { background: #d7f5dd; color: #11571f; }
+.events-badge--login_failed { background: #fdd9d9; color: #a11a1a; }
+.events-badge--logout { background: #e5e7ee; color: #2d3550; }
+.events-badge--session_expired { background: #fde8c2; color: #7a4a00; }
