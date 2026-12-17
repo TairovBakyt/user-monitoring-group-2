@@ -5,3 +5,4 @@ export interface AuthRequest extends Request {
   user?: UserEntity;
   sessionId?: string;
 }
+export const ACCESS_TOKEN_COOKIE = 'access_token';

@@ -1,6 +1,6 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { createHmac } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import * as argon2 from 'argon2';
 import { EventsService } from '../events/events.service.js';
@@ -14,6 +14,7 @@ export class AuthService {
     private readonly dataSource: DataSource,
     private readonly configService: ConfigService,
     private readonly eventsService: EventsService,
+    private readonly jwtService: JwtService,
   ) {}
 
   async login(loginDto: LoginDto) {
@@ -34,7 +35,6 @@ export class AuthService {
       throw new UnauthorizedException('Неверный логин или пароль');
     }
 
-    const secret = this.configService.getOrThrow<string>('JWT_SECRET');
     const ttlSeconds = Number(
       this.configService.get('JWT_TTL_SECONDS') ?? 3600,
     );
@@ -43,8 +43,7 @@ export class AuthService {
       throw new Error('JWT_TTL_SECONDS должен быть положительным целым числом');
     }
 
-    const issuedAt = Math.floor(Date.now() / 1000);
-    const expiresAt = new Date((issuedAt + ttlSeconds) * 1000);
+    const expiresAt = new Date(Date.now() + ttlSeconds * 1000);
 
     const session = await this.dataSource.transaction(async (manager) => {
       const sessions = manager.getRepository(SessionEntity);
@@ -57,27 +56,23 @@ export class AuthService {
 
       const savedSession = await sessions.save(newSession);
 
-      await this.eventsService.recordLoginSuccess(
-        user,
-        savedSession,
-        manager,
-      );
+      await this.eventsService.recordLoginSuccess(user, savedSession, manager);
 
       return savedSession;
     });
 
-    const accessToken = this.createToken(
+    const token = await this.jwtService.signAsync(
       {
         sub: user.id,
         sid: session.id,
-        iat: issuedAt,
-        exp: Math.floor(expiresAt.getTime() / 1000),
       },
-      secret,
+      {
+        expiresIn: ttlSeconds,
+      },
     );
 
     return {
-      accessToken,
+      token,
       expiresAt,
       user: {
         id: user.id,
@@ -85,6 +80,23 @@ export class AuthService {
         displayName: user.displayName,
         role: user.role,
       },
+    };
+  }
+
+  async getMe(userId: string) {
+    const user = await this.dataSource
+      .getRepository(UserEntity)
+      .findOneBy({ id: userId });
+
+    if (!user) {
+      throw new UnauthorizedException('Пользователь не найден');
+    }
+
+    return {
+      id: user.id,
+      login: user.login,
+      displayName: user.displayName,
+      role: user.role,
     };
   }
 
@@ -119,22 +131,5 @@ export class AuthService {
 
       await this.eventsService.recordLogout(session.user, session, manager);
     });
-  }
-
-  private createToken(
-    payload: { sub: string; sid: string; iat: number; exp: number },
-    secret: string,
-  ): string {
-    const header = Buffer.from(
-      JSON.stringify({ alg: 'HS256', typ: 'JWT' }),
-    ).toString('base64url');
-
-    const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
-
-    const signature = createHmac('sha256', secret)
-      .update(`${header}.${body}`)
-      .digest('base64url');
-
-    return `${header}.${body}.${signature}`;
   }
 }
