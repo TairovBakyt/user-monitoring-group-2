@@ -1,10 +1,14 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import * as argon2 from 'argon2';
+import { EventsService } from '../events/events.service.js';
 import { UserEntity } from './entities/user.entity.js';
 import { UserRole } from './enums/user-role.enum.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
-import { EventsService } from '../events/events.service.js';
 
 @Injectable()
 export class UsersService {
@@ -13,7 +17,9 @@ export class UsersService {
     private readonly eventsService: EventsService,
   ) {}
 
-  async create(createUserDto: CreateUserDto) {
+  async create(createUserDto: CreateUserDto, actorId: string) {
+    const login = createUserDto.login.trim().toLowerCase();
+
     const passwordHash = await argon2.hash(createUserDto.password, {
       type: argon2.argon2id,
     });
@@ -21,9 +27,13 @@ export class UsersService {
     return this.dataSource.transaction(async (manager) => {
       const usersRepository = manager.getRepository(UserEntity);
 
-      const existingUser = await usersRepository.findOneBy({
-        login: createUserDto.login,
-      });
+      const actor = await usersRepository.findOneBy({ id: actorId });
+
+      if (!actor) {
+        throw new UnauthorizedException('Создатель не найден');
+      }
+
+      const existingUser = await usersRepository.findOneBy({ login });
 
       if (existingUser) {
         throw new ConflictException(
@@ -32,7 +42,7 @@ export class UsersService {
       }
 
       const user = usersRepository.create({
-        login: createUserDto.login,
+        login,
         displayName: createUserDto.displayName,
         passwordHash,
         role: UserRole.USER,
@@ -42,7 +52,7 @@ export class UsersService {
 
       await this.eventsService.recordUserCreated(
         savedUser,
-        null,
+        actor,
         manager,
       );
 
