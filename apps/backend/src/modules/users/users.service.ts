@@ -1,10 +1,23 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { Brackets, DataSource } from 'typeorm';
 import * as argon2 from 'argon2';
 import { EventsService } from '../events/events.service.js';
+import { SessionEntity } from '../sessions/entities/session.entity.js';
 import { UserEntity } from './entities/user.entity.js';
 import { UserRole } from './enums/user-role.enum.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
+import type { UserStatus, UsersQueryDto } from './dto/users-query.dto.js';
+
+const DEFAULT_PAGE = 1;
+const DEFAULT_LIMIT = 20; // ТЗ: 20 строк на странице
+const ONLINE_WINDOW_MS = 90_000; // ТЗ: «Онлайн» — связь за последние 90 секунд
+
+interface UserRow {
+  id: string;
+  login: string;
+  displayName: string;
+  lastSeenAt: Date | null;
+}
 
 @Injectable()
 export class UsersService {
@@ -12,6 +25,83 @@ export class UsersService {
     private readonly dataSource: DataSource,
     private readonly eventsService: EventsService,
   ) {}
+
+  async findAll(query: UsersQueryDto) {
+    const page = query.page ?? DEFAULT_PAGE;
+    const limit = query.limit ?? DEFAULT_LIMIT;
+    const serverTime = new Date();
+    const onlineSince = new Date(serverTime.getTime() - ONLINE_WINDOW_MS);
+
+    // Последняя связь = самый свежий heartbeat среди сессий пользователя
+    const qb = this.dataSource
+      .getRepository(UserEntity)
+      .createQueryBuilder('user')
+      .leftJoin(
+        (sub) =>
+          sub
+            .from(SessionEntity, 'session')
+            .select('session.user_id', 'user_id')
+            .addSelect('MAX(session.last_heartbeat_at)', 'last_seen_at')
+            .groupBy('session.user_id'),
+        'seen',
+        'seen.user_id = user.id',
+      )
+      .setParameter('onlineSince', onlineSince);
+
+    const search = query.search?.trim();
+    if (search) {
+      // Скобки обязательны: иначе OR «перебивает» остальные условия
+      qb.andWhere(
+        new Brackets((where) =>
+          where
+            .where('user.login ILIKE :search')
+            .orWhere('user.displayName ILIKE :search'),
+        ),
+        { search: `%${search}%` },
+      );
+    }
+
+    if (query.status === 'online') {
+      qb.andWhere('seen.last_seen_at >= :onlineSince');
+    } else if (query.status === 'offline') {
+      qb.andWhere(
+        '(seen.last_seen_at IS NULL OR seen.last_seen_at < :onlineSince)',
+      );
+    }
+
+    const total = await qb.getCount();
+    const rows = await qb
+      .select('user.id', 'id')
+      .addSelect('user.login', 'login')
+      .addSelect('user.displayName', 'displayName')
+      .addSelect('seen.last_seen_at', 'lastSeenAt')
+      .orderBy('user.login', 'ASC')
+      .offset((page - 1) * limit)
+      .limit(limit)
+      .getRawMany<UserRow>();
+
+    return {
+      items: rows.map((row) => this.toListItem(row, onlineSince)),
+      page,
+      limit,
+      total,
+      serverTime: serverTime.toISOString(),
+    };
+  }
+
+  private toListItem(row: UserRow, onlineSince: Date) {
+    const lastSeenAt = row.lastSeenAt ? new Date(row.lastSeenAt) : null;
+    const status: UserStatus =
+      lastSeenAt && lastSeenAt >= onlineSince ? 'online' : 'offline';
+
+    return {
+      id: row.id,
+      login: row.login,
+      displayName: row.displayName,
+      status,
+      lastSeenAt: lastSeenAt?.toISOString() ?? null,
+    };
+  }
 
   // login уже нормализован в DTO (@Transform), actor уже загружен guard'ом
   async create(createUserDto: CreateUserDto, actor: UserEntity) {
