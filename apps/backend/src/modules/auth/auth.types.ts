@@ -1,13 +1,8 @@
 import type { Request } from 'express';
-import type { UserRole } from '../users/enums/user-role.enum.js';
-
-export interface JWTPayload {
-  sub: string;
-  role: UserRole;
-}
+import type { UserEntity } from '../users/entities/user.entity.js';
 
 export interface AuthRequest extends Request {
-  user?: JWTPayload;
+  user?: UserEntity;
+  sessionId?: string;
 }
-
 export const ACCESS_TOKEN_COOKIE = 'access_token';

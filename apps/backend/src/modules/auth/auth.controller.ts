@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  HttpStatus,
   Post,
   Req,
   Res,
@@ -20,33 +21,43 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('login')
-  @HttpCode(200)
+  @HttpCode(HttpStatus.OK)
   async login(
-    @Body() dto: LoginDto,
+    @Body() loginDto: LoginDto,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const { token, user } = await this.authService.login(dto);
+    const { token, expiresAt, user } = await this.authService.login(loginDto);
 
     response.cookie(ACCESS_TOKEN_COOKIE, token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       path: '/',
-      maxAge: 60 * 60 * 1000,
+      expires: expiresAt,
     });
 
     return { user };
   }
 
   @Post('logout')
-  @HttpCode(200)
-  logout(@Res({ passthrough: true }) response: Response) {
-    response.clearCookie(ACCESS_TOKEN_COOKIE, {
-      path: '/',
-      sameSite: 'lax',
-    });
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async logout(
+    @Req() request: AuthRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    if (!request.user || !request.sessionId) {
+      throw new UnauthorizedException('Нужно войти в систему');
+    }
 
-    return { message: 'Вы вышли из системы' };
+    await this.authService.logout(request.user.id, request.sessionId);
+
+    response.clearCookie(ACCESS_TOKEN_COOKIE, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+    });
   }
 
   @Get('me')
@@ -56,6 +67,6 @@ export class AuthController {
       throw new UnauthorizedException('Нужно войти в систему');
     }
 
-    return this.authService.getMe(request.user.sub);
+    return this.authService.getMe(request.user.id);
   }
 }
