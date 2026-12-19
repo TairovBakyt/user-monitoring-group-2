@@ -6,9 +6,8 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { DataSource } from 'typeorm';
-import type { AuthRequest } from '../auth.types.js';
-import { ACCESS_TOKEN_COOKIE } from '../auth.types.js';
 import { SessionEntity } from '../../sessions/entities/session.entity.js';
+import { ACCESS_TOKEN_COOKIE, type AuthRequest } from '../auth.types.js';
 
 interface JwtPayload {
   sub: string;

@@ -19,12 +19,10 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    // Обрабатывает истёкшие сессии после запуска бэкэнд
     void this.expireSessions().catch((error: unknown) => {
       this.logger.error('Не удалось обработать истёкшие сессии', error);
     });
 
-    // Затем получается проверяет их раз в 30 секунд
     this.expirationTimer = setInterval(() => {
       void this.expireSessions().catch((error: unknown) => {
         this.logger.error('Не удалось обработать истёкшие сессии', error);
