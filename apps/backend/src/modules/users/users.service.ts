@@ -1,8 +1,4 @@
-import {
-  ConflictException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import * as argon2 from 'argon2';
 import { EventsService } from '../events/events.service.js';
@@ -17,8 +13,9 @@ export class UsersService {
     private readonly eventsService: EventsService,
   ) {}
 
-  async create(createUserDto: CreateUserDto, actorId: string) {
-    const login = createUserDto.login.trim().toLowerCase();
+  // login уже нормализован в DTO (@Transform), actor уже загружен guard'ом
+  async create(createUserDto: CreateUserDto, actor: UserEntity) {
+    const { login } = createUserDto;
 
     const passwordHash = await argon2.hash(createUserDto.password, {
       type: argon2.argon2id,
@@ -26,12 +23,6 @@ export class UsersService {
 
     return this.dataSource.transaction(async (manager) => {
       const usersRepository = manager.getRepository(UserEntity);
-
-      const actor = await usersRepository.findOneBy({ id: actorId });
-
-      if (!actor) {
-        throw new UnauthorizedException('Создатель не найден');
-      }
 
       const existingUser = await usersRepository.findOneBy({ login });
 
@@ -50,11 +41,7 @@ export class UsersService {
 
       const savedUser = await usersRepository.save(user);
 
-      await this.eventsService.recordUserCreated(
-        savedUser,
-        actor,
-        manager,
-      );
+      await this.eventsService.recordUserCreated(savedUser, actor, manager);
 
       return {
         id: savedUser.id,

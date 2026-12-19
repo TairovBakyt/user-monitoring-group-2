@@ -1,19 +1,11 @@
-import {
-  Controller,
-  Get,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
-import { Roles } from '../auth/decorators/roles.decorator.js';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
-import { RolesGuard } from '../auth/guards/roles.guard.js';
-import { UserRole } from '../users/enums/user-role.enum.js';
 import { EventsQueryDto } from './dto/events-query.dto.js';
 import { EventsService } from './events.service.js';
 
-@Controller('events')
-@UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.ADMIN)
+// ТЗ: журнал видят все авторизованные пользователи, ролей нет
+@Controller('auth-logs')
+@UseGuards(JwtAuthGuard)
 export class EventsController {
   constructor(private readonly eventsService: EventsService) {}
 

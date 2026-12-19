@@ -7,14 +7,21 @@ import {
   Post,
   Req,
   Res,
-  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { CookieOptions, Response } from 'express';
 import { AuthService } from './auth.service.js';
 import { ACCESS_TOKEN_COOKIE, type AuthRequest } from './auth.types.js';
 import { LoginDto } from './dto/login.dto.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
+
+// Одни и те же настройки для установки и удаления cookie (иначе браузер её не удалит)
+const COOKIE_OPTIONS: CookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'strict', // ТЗ: SameSite=Strict
+  path: '/',
+};
 
 @Controller('auth')
 export class AuthController {
@@ -29,44 +36,35 @@ export class AuthController {
     const { token, expiresAt, user } = await this.authService.login(loginDto);
 
     response.cookie(ACCESS_TOKEN_COOKIE, token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
+      ...COOKIE_OPTIONS,
       expires: expiresAt,
     });
 
-    return { user };
+    return { user, expiresAt };
   }
 
   @Post('logout')
-  @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   async logout(
     @Req() request: AuthRequest,
     @Res({ passthrough: true }) response: Response,
   ) {
-    if (!request.user || !request.sessionId) {
-      throw new UnauthorizedException('Нужно войти в систему');
-    }
+    await this.authService.logoutByToken(
+      request.cookies?.[ACCESS_TOKEN_COOKIE] as string | undefined,
+    );
 
-    await this.authService.logout(request.user.id, request.sessionId);
-
-    response.clearCookie(ACCESS_TOKEN_COOKIE, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-    });
+    response.clearCookie(ACCESS_TOKEN_COOKIE, COOKIE_OPTIONS);
   }
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
   getMe(@Req() request: AuthRequest) {
-    if (!request.user) {
-      throw new UnauthorizedException('Нужно войти в систему');
-    }
+    // Guard уже загрузил пользователя и сессию — повторно в БД не ходим
+    const user = request.user!;
 
-    return this.authService.getMe(request.user.id);
+    return {
+      user: { id: user.id, login: user.login, displayName: user.displayName },
+      expiresAt: request.sessionExpiresAt,
+    };
   }
 }

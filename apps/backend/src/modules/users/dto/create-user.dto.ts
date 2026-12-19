@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class CreateUserDto {
   @Transform(({ value }) =>
@@ -16,6 +16,7 @@ export class CreateUserDto {
   displayName!: string;
 
   @IsString()
-  @IsNotEmpty()
+  @MinLength(8)
+  @MaxLength(128)
   password!: string;
 }

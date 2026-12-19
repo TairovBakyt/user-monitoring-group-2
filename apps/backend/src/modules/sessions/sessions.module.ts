@@ -5,10 +5,7 @@ import { SessionEntity } from './entities/session.entity.js';
 import { SessionsService } from './sessions.service.js';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([SessionEntity]),
-    EventsModule,
-  ],
+  imports: [TypeOrmModule.forFeature([SessionEntity]), EventsModule],
   providers: [SessionsService],
   exports: [SessionsService, TypeOrmModule],
 })

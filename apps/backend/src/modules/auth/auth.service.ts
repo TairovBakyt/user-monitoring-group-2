@@ -83,21 +83,20 @@ export class AuthService {
     };
   }
 
-  async getMe(userId: string) {
-    const user = await this.dataSource
-      .getRepository(UserEntity)
-      .findOneBy({ id: userId });
-
-    if (!user) {
-      throw new UnauthorizedException('Пользователь не найден');
+  // Выход без guard: даже если сессия уже завершена, корректный JWT → 204 (ТЗ)
+  async logoutByToken(token: string | undefined): Promise<void> {
+    if (!token) {
+      throw new UnauthorizedException('Нужно войти в систему');
     }
 
-    return {
-      id: user.id,
-      login: user.login,
-      displayName: user.displayName,
-      role: user.role,
-    };
+    let payload: { sub: string; sid: string };
+    try {
+      payload = await this.jwtService.verifyAsync(token);
+    } catch {
+      throw new UnauthorizedException('Недействительный или истёкший токен');
+    }
+
+    await this.logout(payload.sub, payload.sid);
   }
 
   async logout(userId: string, sessionId: string): Promise<void> {

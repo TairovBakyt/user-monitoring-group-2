@@ -7,6 +7,9 @@ import { AuthEventEntity } from './entities/auth-event.entity.js';
 import { EventsQueryDto } from './dto/events-query.dto.js';
 import { AuthEventType } from './enums/event-type.enum.js';
 
+const DEFAULT_PAGE = 1;
+const DEFAULT_LIMIT = 20; // ТЗ: по умолчанию 20, максимум 100
+
 @Injectable()
 export class EventsService {
   constructor(
@@ -14,20 +17,23 @@ export class EventsService {
     private readonly eventsRepository: Repository<AuthEventEntity>,
   ) {}
 
-  async findAll(query: EventsQueryDto): Promise<AuthEventEntity[]> {
+  async findAll(query: EventsQueryDto) {
+    const page = query.page ?? DEFAULT_PAGE;
+    const limit = query.limit ?? DEFAULT_LIMIT;
     const from = query.from ? new Date(query.from) : undefined;
     const to = query.to ? new Date(query.to) : undefined;
 
-    if (from && to && from > to) {
+    if (from && to && from >= to) {
       throw new BadRequestException(
-        'Дата начала периода не может быть позже даты окончания',
+        'Дата начала периода должна быть раньше даты окончания',
       );
     }
 
     const queryBuilder = this.eventsRepository
       .createQueryBuilder('event')
       .leftJoinAndSelect('event.actorUser', 'actorUser')
-      .leftJoinAndSelect('event.targetUser', 'targetUser');
+      .leftJoinAndSelect('event.targetUser', 'targetUser')
+      .leftJoinAndSelect('event.session', 'session');
 
     if (query.userId) {
       queryBuilder.andWhere(
@@ -43,14 +49,42 @@ export class EventsService {
     }
 
     if (from) {
-      queryBuilder.andWhere('event.occurredAt >= :from', { from });
+      queryBuilder.andWhere('event.occurredAt >= :from', { from }); // включительно
     }
 
     if (to) {
-      queryBuilder.andWhere('event.occurredAt <= :to', { to });
+      queryBuilder.andWhere('event.occurredAt < :to', { to }); // ТЗ: to исключительно
     }
 
-    return queryBuilder.getMany();
+    const [events, total] = await queryBuilder
+      .orderBy('event.occurredAt', 'DESC') // ТЗ: новые сверху
+      .addOrderBy('event.id', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+
+    return {
+      items: events.map((event) => this.toLogItem(event)),
+      page,
+      limit,
+      total,
+    };
+  }
+
+  // Наружу — только нужные поля, без роли и дат создания пользователей
+  private toLogItem(event: AuthEventEntity) {
+    const user = event.targetUser ?? event.actorUser;
+
+    return {
+      id: event.id,
+      occurredAt: event.occurredAt,
+      eventType: event.eventType,
+      user: user
+        ? { id: user.id, login: user.login, displayName: user.displayName }
+        : null,
+      attemptedLogin: event.attemptedLogin,
+      sessionId: event.session?.id ?? null,
+    };
   }
 
   async recordLoginSuccess(

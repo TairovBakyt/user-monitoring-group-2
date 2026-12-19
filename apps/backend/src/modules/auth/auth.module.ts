@@ -11,6 +11,7 @@ import { RolesGuard } from './guards/roles.guard.js';
   imports: [
     EventsModule,
     JwtModule.registerAsync({
+      global: true, // JwtService доступен во всех модулях — не нужно регистрировать повторно
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         secret: config.getOrThrow<string>('JWT_SECRET'),

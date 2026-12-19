@@ -21,14 +21,11 @@ export class UsersController {
 
   @Post()
   @Roles(UserRole.ADMIN)
-  create(
-    @Body() createUserDto: CreateUserDto,
-    @Req() request: AuthRequest,
-  ) {
+  create(@Body() createUserDto: CreateUserDto, @Req() request: AuthRequest) {
     if (!request.user) {
       throw new UnauthorizedException('Нужно войти в систему');
     }
 
-    return this.usersService.create(createUserDto, request.user.id);
+    return this.usersService.create(createUserDto, request.user);
   }
 }

@@ -37,19 +37,14 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Недействительный или истёкший токен');
     }
 
-    if (
-      typeof payload.sub !== 'string' ||
-      typeof payload.sid !== 'string'
-    ) {
+    if (typeof payload.sub !== 'string' || typeof payload.sid !== 'string') {
       throw new UnauthorizedException('Недействительный токен');
     }
 
-    const session = await this.dataSource
-      .getRepository(SessionEntity)
-      .findOne({
-        where: { id: payload.sid },
-        relations: { user: true },
-      });
+    const session = await this.dataSource.getRepository(SessionEntity).findOne({
+      where: { id: payload.sid },
+      relations: { user: true },
+    });
 
     if (
       !session ||
@@ -62,6 +57,7 @@ export class JwtAuthGuard implements CanActivate {
 
     request.user = session.user;
     request.sessionId = session.id;
+    request.sessionExpiresAt = session.expiresAt;
 
     return true;
   }
