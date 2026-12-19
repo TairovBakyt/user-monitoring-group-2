@@ -69,7 +69,7 @@ export function ProtectedRoute() {
       )}
 
       <main className="p-6">
-        <Outlet />
+        <Outlet context={user} />
       </main>
     </>
   );

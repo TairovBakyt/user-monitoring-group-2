@@ -1,17 +1,19 @@
 import { request } from '@/shared/api/http';
-import type { AuthUser, LoginCredentials, LoginResponse } from '../types';
+import type { AuthSession, AuthUser, LoginCredentials } from '../types';
 
 export function loginUser(credentials: LoginCredentials) {
-  return request<LoginResponse>('/auth/login', {
+  return request<AuthSession>('/auth/login', {
     method: 'POST',
     body: JSON.stringify(credentials),
   });
 }
 
-export function getCurrentUser() {
-  return request<AuthUser>('/auth/me');
+export async function getCurrentUser(): Promise<AuthUser> {
+  const { user } = await request<AuthSession>('/auth/me');
+  return user;
 }
 
+// 204 No Content — тела ответа нет
 export function logoutUser() {
-  return request<{ message: string }>('/auth/logout', { method: 'POST' });
+  return request<null>('/auth/logout', { method: 'POST' });
 }
