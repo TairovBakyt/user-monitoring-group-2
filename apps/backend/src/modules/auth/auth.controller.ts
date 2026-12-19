@@ -15,11 +15,10 @@ import { ACCESS_TOKEN_COOKIE, type AuthRequest } from './auth.types.js';
 import { LoginDto } from './dto/login.dto.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 
-// Одни и те же настройки для установки и удаления cookie (иначе браузер её не удалит)
 const COOKIE_OPTIONS: CookieOptions = {
   httpOnly: true,
   secure: process.env.NODE_ENV === 'production',
-  sameSite: 'strict', // ТЗ: SameSite=Strict
+  sameSite: 'strict',
   path: '/',
 };
 
@@ -59,7 +58,6 @@ export class AuthController {
   @Get('me')
   @UseGuards(JwtAuthGuard)
   getMe(@Req() request: AuthRequest) {
-    // Guard уже загрузил пользователя и сессию — повторно в БД не ходим
     const user = request.user!;
 
     return {

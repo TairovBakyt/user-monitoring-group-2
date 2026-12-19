@@ -12,7 +12,6 @@ import {
 export const USER_STATUSES = ['online', 'offline'] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
 
-// ТЗ: GET /api/users?page&limit&search&status
 export class UsersQueryDto {
   @IsOptional()
   @IsString()

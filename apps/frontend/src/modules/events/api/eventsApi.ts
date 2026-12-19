@@ -1,7 +1,6 @@
 import { request } from '@/shared/api/http';
 import type { AuthLogsQuery, AuthLogsResponse } from '../types';
 
-// GET /api/auth-logs?page&limit&userId&eventType&from&to
 export function getAuthLogs(query: AuthLogsQuery, signal?: AbortSignal) {
   const params = new URLSearchParams({
     page: String(query.page),

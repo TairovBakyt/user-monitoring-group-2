@@ -1,6 +1,5 @@
 import type { Paginated } from '@/shared/api/types';
 
-// Типы событий — как их отдаёт бэкенд (GET /api/auth-logs)
 export type AuthEventType =
   | 'LOGIN_SUCCESS'
   | 'LOGIN_FAILED'
@@ -16,10 +15,10 @@ export interface AuthLogUser {
 
 export interface AuthLogEvent {
   id: string;
-  occurredAt: string; // ISO-дата
+  occurredAt: string;
   eventType: AuthEventType;
-  user: AuthLogUser | null; // null — например, неудачный вход с несуществующим логином
-  attemptedLogin: string | null; // какой логин вводили при неудачном входе
+  user: AuthLogUser | null;
+  attemptedLogin: string | null; 
   sessionId: string | null;
 }
 

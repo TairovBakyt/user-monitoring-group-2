@@ -22,13 +22,11 @@ import { UsersService } from './users.service.js';
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  // Список со статусами — всем вошедшим (ТЗ)
   @Get()
   findAll(@Query() query: UsersQueryDto) {
     return this.usersService.findAll(query);
   }
 
-  // Создание — только администратору (SCRUM-40)
   @Post()
   @Roles(UserRole.ADMIN)
   create(@Body() createUserDto: CreateUserDto, @Req() request: AuthRequest) {

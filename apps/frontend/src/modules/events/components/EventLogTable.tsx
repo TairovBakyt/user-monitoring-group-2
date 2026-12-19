@@ -24,7 +24,6 @@ const dateFormatter = new Intl.DateTimeFormat('ru-RU', {
   minute: '2-digit',
 });
 
-// Длинный UUID сессии показываем коротко, полный — во всплывающей подсказке
 function shortId(id: string) {
   return `${id.slice(0, 4)}…${id.slice(-4)}`;
 }

@@ -5,7 +5,6 @@ interface PaginationProps {
   onPageChange: (page: number) => void;
 }
 
-// Общая пагинация «1–20 из 42» для любых списков (пользователи, журнал)
 export function Pagination({
   page,
   limit,

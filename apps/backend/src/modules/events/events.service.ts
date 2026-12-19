@@ -8,7 +8,7 @@ import { EventsQueryDto } from './dto/events-query.dto.js';
 import { AuthEventType } from './enums/event-type.enum.js';
 
 const DEFAULT_PAGE = 1;
-const DEFAULT_LIMIT = 20; // ТЗ: по умолчанию 20, максимум 100
+const DEFAULT_LIMIT = 20;
 
 @Injectable()
 export class EventsService {
@@ -49,15 +49,15 @@ export class EventsService {
     }
 
     if (from) {
-      queryBuilder.andWhere('event.occurredAt >= :from', { from }); // включительно
+      queryBuilder.andWhere('event.occurredAt >= :from', { from });
     }
 
     if (to) {
-      queryBuilder.andWhere('event.occurredAt < :to', { to }); // ТЗ: to исключительно
+      queryBuilder.andWhere('event.occurredAt < :to', { to });
     }
 
     const [events, total] = await queryBuilder
-      .orderBy('event.occurredAt', 'DESC') // ТЗ: новые сверху
+      .orderBy('event.occurredAt', 'DESC')
       .addOrderBy('event.id', 'DESC')
       .skip((page - 1) * limit)
       .take(limit)
@@ -71,7 +71,6 @@ export class EventsService {
     };
   }
 
-  // Наружу — только нужные поля, без роли и дат создания пользователей
   private toLogItem(event: AuthEventEntity) {
     const user = event.targetUser ?? event.actorUser;
 

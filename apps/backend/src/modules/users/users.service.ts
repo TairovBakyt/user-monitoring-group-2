@@ -9,8 +9,8 @@ import { CreateUserDto } from './dto/create-user.dto.js';
 import type { UserStatus, UsersQueryDto } from './dto/users-query.dto.js';
 
 const DEFAULT_PAGE = 1;
-const DEFAULT_LIMIT = 20; // ТЗ: 20 строк на странице
-const ONLINE_WINDOW_MS = 90_000; // ТЗ: «Онлайн» — связь за последние 90 секунд
+const DEFAULT_LIMIT = 20;
+const ONLINE_WINDOW_MS = 90_000;
 
 interface UserRow {
   id: string;
@@ -32,7 +32,6 @@ export class UsersService {
     const serverTime = new Date();
     const onlineSince = new Date(serverTime.getTime() - ONLINE_WINDOW_MS);
 
-    // Последняя связь = самый свежий heartbeat среди сессий пользователя
     const qb = this.dataSource
       .getRepository(UserEntity)
       .createQueryBuilder('user')
@@ -50,7 +49,6 @@ export class UsersService {
 
     const search = query.search?.trim();
     if (search) {
-      // Скобки обязательны: иначе OR «перебивает» остальные условия
       qb.andWhere(
         new Brackets((where) =>
           where
@@ -103,7 +101,6 @@ export class UsersService {
     };
   }
 
-  // login уже нормализован в DTO (@Transform), actor уже загружен guard'ом
   async create(createUserDto: CreateUserDto, actor: UserEntity) {
     const { login } = createUserDto;
 

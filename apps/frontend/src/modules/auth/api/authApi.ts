@@ -13,7 +13,6 @@ export async function getCurrentUser(): Promise<AuthUser> {
   return user;
 }
 
-// 204 No Content — тела ответа нет
 export function logoutUser() {
   return request<null>('/auth/logout', { method: 'POST' });
 }
