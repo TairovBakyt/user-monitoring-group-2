@@ -41,11 +41,13 @@ export class UsersService {
             .from(SessionEntity, 'session')
             .select('session.user_id', 'user_id')
             .addSelect('MAX(session.last_heartbeat_at)', 'last_seen_at')
+            .where('session.revoked_at IS NULL')
+            .andWhere('session.expires_at > :serverTime')
             .groupBy('session.user_id'),
         'seen',
         'seen.user_id = user.id',
       )
-      .setParameter('onlineSince', onlineSince);
+      .setParameters({ onlineSince, serverTime });
 
     const search = query.search?.trim();
     if (search) {

@@ -83,17 +83,17 @@ export class AuthService {
     };
   }
 
-  // Выход без guard: даже если сессия уже завершена, корректный JWT → 204 (ТЗ)
   async logoutByToken(token: string | undefined): Promise<void> {
     if (!token) {
-      throw new UnauthorizedException('Нужно войти в систему');
+      return;
     }
 
     let payload: { sub: string; sid: string };
+
     try {
       payload = await this.jwtService.verifyAsync(token);
     } catch {
-      throw new UnauthorizedException('Недействительный или истёкший токен');
+      return;
     }
 
     await this.logout(payload.sub, payload.sid);
