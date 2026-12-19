@@ -1,7 +1,20 @@
-import type { MonitoredUser, UsersQuery, UserResponse } from '../types';
+import type { MonitoredUser, UsersQuery, UsersResponse } from '../types';
 
 function minutesAgo(minutes: number): string {
   return new Date(Date.now() - minutes * 60_000).toISOString();
+}
+
+const ONLINE_WINDOW_MINUTES = 1.5;
+
+function presence(
+  minutes: number | null,
+): Pick<MonitoredUser, 'status' | 'lastSeenAt'> {
+  if (minutes === null) return { status: 'offline', lastSeenAt: null };
+
+  return {
+    status: minutes <= ONLINE_WINDOW_MINUTES ? 'online' : 'offline',
+    lastSeenAt: minutesAgo(minutes),
+  };
 }
 
 function mockUser(): MonitoredUser[] {
@@ -9,38 +22,36 @@ function mockUser(): MonitoredUser[] {
     {
       id: 'mock-admin',
       login: 'admin',
-      displayname: 'Администратор',
-      status: 'online',
-      lastSeenAt: minutesAgo(1),
+      displayName: 'Администратор',
+      ...presence(1),
     },
     {
       id: 'mock-trainee-1',
       login: 'trainee-1',
-      displayname: 'Стажер-1',
-      status: 'online',
-      lastSeenAt: minutesAgo(30),
+      displayName: 'Стажер-1',
+      ...presence(30),
     },
     {
       id: 'mock-trainee-2',
       login: 'trainee-2',
-      displayname: 'Стажер-2',
-      status: 'online',
-      lastSeenAt: minutesAgo(45),
+      displayName: 'Стажер-2',
+      ...presence(45),
     },
     {
       id: 'mock-trainee-3',
       login: 'trainee-3',
-      displayname: 'Стажер-3',
-      status: 'online',
-      lastSeenAt: minutesAgo(60),
+      displayName: 'Стажер-3',
+      ...presence(null),
     },
   ];
 }
 
-export function getUsersMock(
+export async function getUsersMock(
   query: UsersQuery,
   signal?: AbortSignal,
-): Promise<UserResponse> {
+): Promise<UsersResponse> {
+  await new Promise((resolve) => setTimeout(resolve, 500));
+
   if (signal?.aborted) {
     return Promise.reject(new DOMException('Запрос отменен', 'AbortError'));
   }
@@ -49,7 +60,7 @@ export function getUsersMock(
   const filtered = mockUser().filter((user) => {
     const matchesSearch =
       !search ||
-      user.displayname.toLocaleLowerCase().includes(search) ||
+      user.displayName.toLocaleLowerCase().includes(search) ||
       user.login.toLocaleLowerCase().includes(search);
 
     const matchesStatus = !query.status || user.status === query.status;
@@ -58,11 +69,11 @@ export function getUsersMock(
 
   const start = (query.page - 1) * query.limit;
 
-  return Promise.resolve({
+  return {
     items: filtered.slice(start, start + query.limit),
     page: query.page,
     limit: query.limit,
     total: filtered.length,
     serverTime: new Date().toISOString(),
-  });
+  };
 }
