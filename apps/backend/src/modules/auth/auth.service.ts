@@ -85,7 +85,7 @@ export class AuthService {
 
   async logoutByToken(token: string | undefined): Promise<void> {
     if (!token) {
-      return;
+      throw new UnauthorizedException("Нужно войти в систему")
     }
 
     let payload: { sub: string; sid: string };
@@ -93,7 +93,7 @@ export class AuthService {
     try {
       payload = await this.jwtService.verifyAsync(token);
     } catch {
-      return;
+      throw new UnauthorizedException("Истекший или недействительный токен")
     }
 
     await this.logout(payload.sub, payload.sid);
