@@ -29,7 +29,7 @@ export class AuthService {
 
     if (!user || !(await argon2.verify(user.passwordHash, loginDto.password))) {
       await this.dataSource.transaction((manager) =>
-        this.eventsService.recordLoginFailed(login, manager),
+        this.eventsService.recordLoginFailed(login, user, manager),
       );
 
       throw new UnauthorizedException('Неверный логин или пароль');
@@ -85,7 +85,7 @@ export class AuthService {
 
   async logoutByToken(token: string | undefined): Promise<void> {
     if (!token) {
-      throw new UnauthorizedException("Нужно войти в систему")
+      throw new UnauthorizedException('Нужно войти в систему');
     }
 
     let payload: { sub: string; sid: string };
@@ -93,7 +93,7 @@ export class AuthService {
     try {
       payload = await this.jwtService.verifyAsync(token);
     } catch {
-      throw new UnauthorizedException("Истекший или недействительный токен")
+      throw new UnauthorizedException('Истекший или недействительный токен');
     }
 
     await this.logout(payload.sub, payload.sid);

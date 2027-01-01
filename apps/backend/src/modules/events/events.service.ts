@@ -105,13 +105,14 @@ export class EventsService {
 
   async recordLoginFailed(
     attemptedLogin: string,
+    user: UserEntity | null,
     manager: EntityManager,
   ): Promise<void> {
     await this.saveEvent(
       {
         eventType: AuthEventType.LOGIN_FAILED,
         actorUser: null,
-        targetUser: null,
+        targetUser: user,
         session: null,
         attemptedLogin,
       },
@@ -148,6 +149,7 @@ export class EventsService {
         targetUser: user,
         session,
         attemptedLogin: null,
+        occurredAt: session.expiresAt,
       },
       manager,
     );

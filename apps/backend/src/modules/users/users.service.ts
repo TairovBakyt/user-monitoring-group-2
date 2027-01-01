@@ -1,5 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import { Brackets, DataSource } from 'typeorm';
+import { Brackets, DataSource, QueryFailedError } from 'typeorm';
 import * as argon2 from 'argon2';
 import { EventsService } from '../events/events.service.js';
 import { SessionEntity } from '../sessions/entities/session.entity.js';
@@ -31,9 +31,7 @@ export class UsersService {
     const page = query.page ?? DEFAULT_PAGE;
     const limit = query.limit ?? DEFAULT_LIMIT;
     const serverTime = new Date();
-    const onlineSince = new Date(
-      serverTime.getTime() - ONLINE_WINDOW_MS,
-    );
+    const onlineSince = new Date(serverTime.getTime() - ONLINE_WINDOW_MS);
 
     const qb = this.dataSource
       .getRepository(UserEntity)
@@ -43,10 +41,7 @@ export class UsersService {
           sub
             .from(SessionEntity, 'session')
             .select('session.user_id', 'user_id')
-            .addSelect(
-              'MAX(session.last_heartbeat_at)',
-              'last_seen_at',
-            )
+            .addSelect('MAX(session.last_heartbeat_at)', 'last_seen_at')
             .addSelect(
               `MAX(session.last_heartbeat_at) FILTER (
                 WHERE session.revoked_at IS NULL
@@ -95,9 +90,7 @@ export class UsersService {
       .getRawMany<UserRow>();
 
     return {
-      items: rows.map((row) =>
-        this.toListItem(row, onlineSince),
-      ),
+      items: rows.map((row) => this.toListItem(row, onlineSince)),
       page,
       limit,
       total,
@@ -106,9 +99,7 @@ export class UsersService {
   }
 
   private toListItem(row: UserRow, onlineSince: Date) {
-    const lastSeenAt = row.lastSeenAt
-      ? new Date(row.lastSeenAt)
-      : null;
+    const lastSeenAt = row.lastSeenAt ? new Date(row.lastSeenAt) : null;
 
     const activeLastSeenAt = row.activeLastSeenAt
       ? new Date(row.activeLastSeenAt)
@@ -128,20 +119,14 @@ export class UsersService {
     };
   }
 
-  async create(
-    createUserDto: CreateUserDto,
-    actor: UserEntity,
-  ) {
+  async create(createUserDto: CreateUserDto, actor: UserEntity) {
     const { login } = createUserDto;
 
-    const passwordHash = await argon2.hash(
-      createUserDto.password,
-      {
-        type: argon2.argon2id,
-      },
-    );
+    const passwordHash = await argon2.hash(createUserDto.password, {
+      type: argon2.argon2id,
+    });
 
-    return this.dataSource.transaction(async (manager) => {
+    const saveUser = this.dataSource.transaction(async (manager) => {
       const usersRepository = manager.getRepository(UserEntity);
 
       const existingUser = await usersRepository.findOneBy({
@@ -163,11 +148,7 @@ export class UsersService {
 
       const savedUser = await usersRepository.save(user);
 
-      await this.eventsService.recordUserCreated(
-        savedUser,
-        actor,
-        manager,
-      );
+      await this.eventsService.recordUserCreated(savedUser, actor, manager);
 
       return {
         id: savedUser.id,
@@ -177,5 +158,20 @@ export class UsersService {
         createdAt: savedUser.createdAt,
       };
     });
+
+    try {
+      return await saveUser;
+    } catch (error) {
+      // 23505 — нарушение уникальности: логин заняли параллельным запросом
+      if (
+        error instanceof QueryFailedError &&
+        (error.driverError as { code?: string }).code === '23505'
+      ) {
+        throw new ConflictException(
+          'Пользователь с таким логином уже существует',
+        );
+      }
+      throw error;
+    }
   }
 }

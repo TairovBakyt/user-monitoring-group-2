@@ -1,8 +1,8 @@
 import { Type } from 'class-transformer';
 import {
-  IsDateString,
   IsEnum,
   IsInt,
+  IsISO8601,
   IsOptional,
   IsUUID,
   Max,
@@ -15,6 +15,7 @@ export class EventsQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(1_000_000)
   page?: number;
 
   @IsOptional()
@@ -33,10 +34,10 @@ export class EventsQueryDto {
   eventType?: AuthEventType;
 
   @IsOptional()
-  @IsDateString()
+  @IsISO8601({ strict: true })
   from?: string;
 
   @IsOptional()
-  @IsDateString()
+  @IsISO8601({ strict: true })
   to?: string;
 }
