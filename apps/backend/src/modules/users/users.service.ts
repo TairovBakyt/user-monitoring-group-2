@@ -1,5 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import { Brackets, DataSource } from 'typeorm';
+import { Brackets, DataSource, QueryFailedError } from 'typeorm';
 import * as argon2 from 'argon2';
 import { EventsService } from '../events/events.service.js';
 import { SessionEntity } from '../sessions/entities/session.entity.js';
@@ -17,6 +17,7 @@ interface UserRow {
   login: string;
   displayName: string;
   lastSeenAt: Date | null;
+  activeLastSeenAt: Date | null;
 }
 
 @Injectable()
@@ -41,13 +42,21 @@ export class UsersService {
             .from(SessionEntity, 'session')
             .select('session.user_id', 'user_id')
             .addSelect('MAX(session.last_heartbeat_at)', 'last_seen_at')
+            .addSelect(
+              `MAX(session.last_heartbeat_at) FILTER (
+                WHERE session.revoked_at IS NULL
+                  AND session.expires_at > :serverTime
+              )`,
+              'active_seen_at',
+            )
             .groupBy('session.user_id'),
         'seen',
         'seen.user_id = user.id',
       )
-      .setParameter('onlineSince', onlineSince);
+      .setParameters({ onlineSince, serverTime });
 
     const search = query.search?.trim();
+
     if (search) {
       qb.andWhere(
         new Brackets((where) =>
@@ -60,19 +69,21 @@ export class UsersService {
     }
 
     if (query.status === 'online') {
-      qb.andWhere('seen.last_seen_at >= :onlineSince');
+      qb.andWhere('seen.active_seen_at >= :onlineSince');
     } else if (query.status === 'offline') {
       qb.andWhere(
-        '(seen.last_seen_at IS NULL OR seen.last_seen_at < :onlineSince)',
+        '(seen.active_seen_at IS NULL OR seen.active_seen_at < :onlineSince)',
       );
     }
 
     const total = await qb.getCount();
+
     const rows = await qb
       .select('user.id', 'id')
       .addSelect('user.login', 'login')
       .addSelect('user.displayName', 'displayName')
       .addSelect('seen.last_seen_at', 'lastSeenAt')
+      .addSelect('seen.active_seen_at', 'activeLastSeenAt')
       .orderBy('user.login', 'ASC')
       .offset((page - 1) * limit)
       .limit(limit)
@@ -89,8 +100,15 @@ export class UsersService {
 
   private toListItem(row: UserRow, onlineSince: Date) {
     const lastSeenAt = row.lastSeenAt ? new Date(row.lastSeenAt) : null;
+
+    const activeLastSeenAt = row.activeLastSeenAt
+      ? new Date(row.activeLastSeenAt)
+      : null;
+
     const status: UserStatus =
-      lastSeenAt && lastSeenAt >= onlineSince ? 'online' : 'offline';
+      activeLastSeenAt && activeLastSeenAt >= onlineSince
+        ? 'online'
+        : 'offline';
 
     return {
       id: row.id,
@@ -108,10 +126,12 @@ export class UsersService {
       type: argon2.argon2id,
     });
 
-    return this.dataSource.transaction(async (manager) => {
+    const saveUser = this.dataSource.transaction(async (manager) => {
       const usersRepository = manager.getRepository(UserEntity);
 
-      const existingUser = await usersRepository.findOneBy({ login });
+      const existingUser = await usersRepository.findOneBy({
+        login,
+      });
 
       if (existingUser) {
         throw new ConflictException(
@@ -138,5 +158,20 @@ export class UsersService {
         createdAt: savedUser.createdAt,
       };
     });
+
+    try {
+      return await saveUser;
+    } catch (error) {
+      // 23505 — нарушение уникальности: логин заняли параллельным запросом
+      if (
+        error instanceof QueryFailedError &&
+        (error.driverError as { code?: string }).code === '23505'
+      ) {
+        throw new ConflictException(
+          'Пользователь с таким логином уже существует',
+        );
+      }
+      throw error;
+    }
   }
 }

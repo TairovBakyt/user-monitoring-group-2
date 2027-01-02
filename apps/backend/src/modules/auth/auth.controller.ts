@@ -48,11 +48,13 @@ export class AuthController {
     @Req() request: AuthRequest,
     @Res({ passthrough: true }) response: Response,
   ) {
-    await this.authService.logoutByToken(
-      request.cookies?.[ACCESS_TOKEN_COOKIE] as string | undefined,
-    );
-
-    response.clearCookie(ACCESS_TOKEN_COOKIE, COOKIE_OPTIONS);
+    try {
+      await this.authService.logoutByToken(
+        request.cookies?.[ACCESS_TOKEN_COOKIE] as string
+      );
+    }finally{
+      response.clearCookie(ACCESS_TOKEN_COOKIE,COOKIE_OPTIONS);
+    }
   }
 
   @Get('me')

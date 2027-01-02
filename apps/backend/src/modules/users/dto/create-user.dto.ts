@@ -10,6 +10,7 @@ export class CreateUserDto {
   @MaxLength(80)
   login!: string;
 
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty()
   @MaxLength(120)

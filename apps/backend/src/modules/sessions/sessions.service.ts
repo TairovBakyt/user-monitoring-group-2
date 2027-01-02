@@ -3,6 +3,7 @@ import {
   Logger,
   OnModuleDestroy,
   OnModuleInit,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { EventsService } from '../events/events.service.js';
@@ -17,6 +18,24 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
     private readonly dataSource: DataSource,
     private readonly eventsService: EventsService,
   ) {}
+
+  async heartbeat(sessionId: string): Promise<void> {
+    const now = new Date();
+
+    const result = await this.dataSource
+      .getRepository(SessionEntity)
+      .createQueryBuilder()
+      .update(SessionEntity)
+      .set({ lastHeartbeatAt: now })
+      .where('id = :sessionId', { sessionId })
+      .andWhere('revoked_at IS NULL')
+      .andWhere('expires_at > :now', { now })
+      .execute();
+
+    if (!result.affected) {
+      throw new UnauthorizedException('Сессия недействительна');
+    }
+  }
 
   onModuleInit(): void {
     void this.expireSessions().catch((error: unknown) => {
